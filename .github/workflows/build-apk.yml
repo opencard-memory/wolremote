@@ -1,24 +1,64 @@
-name: Build debug APK
+
+name: Build and Release Galaxy Win WoL
+
 on:
   workflow_dispatch:
   push:
-    paths: ['app/**', '*.gradle', 'gradle.properties', '.github/workflows/build-apk.yml']
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Build APK
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Rename APK
+        run: |
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk release/GalaxyWin-WoL.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: GalaxyWin-WoL-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: GalaxyWin-WoL
+          path: release/GalaxyWin-WoL.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+
+          gh release create "$TAG" \
+            release/GalaxyWin-WoL.apk \
+            --target "$GITHUB_SHA" \
+            --title "Galaxy Win WoL $TAG" \
+            --notes "Automatic APK build for Galaxy Win. Android 4.1+ (API 16), debug signed."
