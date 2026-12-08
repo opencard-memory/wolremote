@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout source code
@@ -26,7 +26,11 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
 
       - name: Install Android SDK 34
         run: |
@@ -38,12 +42,17 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
+        run: |
+          gradle --no-daemon clean assembleDebug --stacktrace
 
-      - name: Rename APK
+      - name: Prepare APK
         run: |
           mkdir -p release
           cp app/build/outputs/apk/debug/app-debug.apk release/GalaxyWin-WoL.apk
+
+      - name: Verify APK Signature
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose release/GalaxyWin-WoL.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -61,4 +70,5 @@ jobs:
             release/GalaxyWin-WoL.apk \
             --target "$GITHUB_SHA" \
             --title "Galaxy Win WoL $TAG" \
-            --notes "Automatic APK build for Galaxy Win. Android 4.1+ (API 16), debug signed."
+            --notes "Galaxy Win WoL - Android 4.1+ (API 16)" \
+            --latest
